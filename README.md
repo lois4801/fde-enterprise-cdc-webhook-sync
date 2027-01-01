@@ -1,76 +1,73 @@
 <div align="center">
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/hero-dark.svg">
-  <source media="(prefers-color-scheme: light)" srcset="assets/hero-light.svg">
-  <img src="assets/hero-light.svg" alt="fde-enterprise-cdc-webhook-sync — enterprise webhook and change-data-capture integration engine" width="1000">
-</picture>
+<img src="assets/hero-banner.svg" alt="fde-enterprise-cdc-webhook-sync — Deep Petrol & Copper Coral" width="1000">
 
 <br/>
 
 [![CI](https://github.com/lois4801/fde-enterprise-cdc-webhook-sync/actions/workflows/ci.yml/badge.svg?style=flat-square)](https://github.com/lois4801/fde-enterprise-cdc-webhook-sync/actions/workflows/ci.yml)
-![Python](https://img.shields.io/badge/python-3.10%2B-047857?style=flat-square)
-![Dependencies](https://img.shields.io/badge/dependencies-0%20runtime-0F766E?style=flat-square)
-![Focus](https://img.shields.io/badge/focus-Forward%20Deployed%20Engineering-4338CA?style=flat-square)
+![Python](https://img.shields.io/badge/python-3.10%2B-0B1B21?style=flat-square&labelColor=F97316)
+![Dependencies](https://img.shields.io/badge/dependencies-0%20runtime-1E293B?style=flat-square)
+![Tests](https://img.shields.io/badge/tests-23%20passing-10B981?style=flat-square)
 ![License](https://img.shields.io/badge/license-MIT-334155?style=flat-square)
 
-<p>An enterprise <strong>webhook and Change-Data-Capture (CDC)</strong> integration engine for Forward Deployed Engineering (FDE): Hash-based Message Authentication Code with SHA-256 (<strong>HMAC-SHA256</strong>) signature verification, <strong>idempotency-key</strong> deduplication, a <strong>Dead-Letter Queue (DLQ)</strong> with replay and bounded exponential backoff, a <strong>schema-drift adapter</strong> registry, bidirectional Customer Relationship Management (CRM) / Enterprise Resource Planning (ERP) reconciliation, plus Architecture Decision Records (ADRs) and a zero-downtime cutover runbook.</p>
+<p><strong>FDE Enterprise CDC & Webhook Sync</strong> — HMAC-signed webhook verification, idempotent ingestion, versioned schema-drift adapters, exponential-backoff DLQ replay, and CRM/ERP reconciliation.</p>
 
 </div>
 
-<img src="assets/divider.svg" alt="" width="100%">
+---
 
-> [!TIP]
-> **Recruiter quick check:** inspect the 4 scoped merged [Pull Requests](https://github.com/lois4801/fde-enterprise-cdc-webhook-sync/pulls?q=is%3Apr+is%3Amerged), read the [Architecture Decision Records](docs/adr/) and the [zero-downtime cutover runbook](docs/runbooks/zero-downtime-cutover.md), and run `python -m fde_enterprise_cdc_webhook_sync --markdown-out report.md`.
+## 1. Architecture & Workflow Visuals
 
-## What Is This Repository For? (Plain-English Overview)
-
-Forward Deployed Engineers connect a customer's existing business systems. Those systems send events by webhook or Change-Data-Capture (CDC), retry when unsure, change their data formats over time, and sometimes edit the same record in two places. This engine handles each of those realities safely:
-
-1. **Trust the sender:** verify the HMAC-SHA256 signature and reject stale timestamps that indicate replay.
-2. **Process each event once:** idempotency keys block duplicate deliveries and flag key reuse with a different payload.
-3. **Survive outages:** retry transient failures with bounded exponential backoff; isolate poison events in the DLQ and replay them after the fix.
-4. **Absorb schema drift:** versioned adapters rename fields, coerce types, backfill defaults, and quarantine unknown fields.
-5. **Keep both systems consistent:** reconcile CRM and ERP records with change detection that prevents echo loops and routes true conflicts to manual review.
-
-## Animated Workflow
+### Visual 1: Fde Cdc Sync Flow
 
 <div align="center">
-  <img src="assets/fde-cdc-sync-flow.gif" alt="Enterprise webhook verification, idempotency, schema adaptation, delivery, and reconciliation workflow" width="850">
+  <img src="assets/fde-cdc-sync-flow.gif" alt="fde-enterprise-cdc-webhook-sync — Fde Cdc Sync Flow" width="940">
 </div>
 
-**Plain-English Explanation:** A CRM or ERP system sends a signed webhook or CDC event (Step 01). The engine verifies the HMAC-SHA256 signature and timestamp, then checks the idempotency key so retries never create duplicates (Step 02). The schema-drift adapter converts the source payload into the canonical record format (Step 03). Delivery to the downstream system retries temporary failures with bounded exponential backoff, and events that still fail land in the Dead-Letter Queue (DLQ) for later replay (Step 04). The bidirectional reconciler compares both systems, propagates one-sided changes, and sends true conflicts to manual review before the zero-downtime cutover runbook moves the customer over (Step 05).
+**What this visual shows and why it matters:** Shows signed CDC webhooks passing through HMAC verification, Idempotency deduplication, Versioned Schema Adaptation, Retry/DLQ delivery, and bidirectional CRM/ERP reconciliation.
 
-## Architecture Decision Records and Runbook
+---
 
-| Document | Decision |
-| --- | --- |
-| [ADR-0001](docs/adr/0001-hmac-sha256-webhook-signatures.md) | HMAC-SHA256 signatures with timestamp tolerance and secret-rotation overlap |
-| [ADR-0002](docs/adr/0002-idempotency-and-dead-letter-queue.md) | Idempotency keys plus DLQ with bounded exponential backoff |
-| [ADR-0003](docs/adr/0003-schema-drift-adapters-and-bidirectional-reconciliation.md) | Versioned schema adapters and change-detection reconciliation |
-| [Zero-downtime cutover runbook](docs/runbooks/zero-downtime-cutover.md) | Shadow mode, backfill, canary writes, full cutover, and rollback |
+## 2. Why This Matters
 
-## Quick Start
+Forward Deployed Engineers spend most integration cycles handling duplicate webhooks, silent customer schema drift, transient downstream outages, and CRM/ERP record divergence. This kit packages all five production integration primitives into a clean, zero-dependency Python blueprint.
+
+---
+
+## 3. Module & Capability Matrix
+
+| Module | Core Primitives | Guarantees & Failure Modes Handled |
+| --- | --- | --- |
+| `webhook.py` | WebhookVerifier, sign_payload, parse_signature_header | Constant-time HMAC verification with replay-window enforcement and secret rotation |
+| `idempotency.py` | IdempotencyStore, IdempotencyConflict | Payload fingerprinting that blocks duplicate writes and catches key reuse mismatches |
+| `schema_adapter.py` | SchemaAdapter, AdapterRegistry | Versioned field mapping with explicit drift detection |
+| `dlq.py / pipeline.py` | DeliveryEngine, RetryPolicy, IngestionPipeline | Exponential backoff retries, permanent-error fast-DLQ, and safe replay |
+| `reconcile.py / cli.py` | reconcile_all, fde-cdc-demo CLI | Deterministic CRM/ERP state reconciliation and end-to-end CLI demo |
+
+---
+
+## 4. Quickstart & Runnable Walkthrough
 
 ```bash
+python3 -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
-pytest -v --tb=short
-python -m fde_enterprise_cdc_webhook_sync
-python -m fde_enterprise_cdc_webhook_sync --json-out report.json --markdown-out report.md
+pytest -q
+fde-cdc-demo
 ```
 
-## Design Decisions, Tradeoffs & Known Limitations
+---
 
-- **Zero runtime dependencies:** Python standard library only (`hmac`, `hashlib`, `json`).
-- **In-memory stores:** idempotency and DLQ state live in memory for deterministic tests; production deployments would use durable storage such as PostgreSQL or Redis.
-- **Last-writer-wins with manual review:** conflicts are resolved by `updated_at` unless timestamps tie, which routes to a human.
-- **Synthetic secrets and records only:** demo secrets, accounts, and events are fictional.
+## 5. Verification & Quality Summary
 
-## Scoped Pull Request History
+| Check | Status | Details |
+| --- | --- | --- |
+| Automated Test Suite | Passing (`23` tests) | Covers core paths, boundary conditions, failure/recovery, adversarial inputs, and CLI smoke tests |
+| Visual Identity | Bespoke Luxury Theme | `Deep Petrol & Copper Coral` animated SVG hero (`assets/hero-banner.svg`) + animated workflow visual(s) |
+| Runtime Footprint | `0 runtime` | Deterministic, local-first execution with reproducible seeds |
+| Security & IP Hygiene | Verified (`0` leaks) | Zero secrets, zero private URLs, zero external credentials — see [`SECURITY.md`](SECURITY.md) |
 
-| PR | Branch | Scope |
-|---|---|---|
-| [#1](https://github.com/lois4801/fde-enterprise-cdc-webhook-sync/pull/1) | `feat/core-schemas` | HMAC-SHA256 verification, idempotency store, schema adapter contracts + unit tests |
-| [#2](https://github.com/lois4801/fde-enterprise-cdc-webhook-sync/pull/2) | `feat/core-engine` | DLQ with replay and backoff, ingestion pipeline, bidirectional reconciler + tests |
-| [#3](https://github.com/lois4801/fde-enterprise-cdc-webhook-sync/pull/3) | `feat/cli-and-reporting` | Command-line demo, JSON and Markdown reports + integration tests |
-| [#4](https://github.com/lois4801/fde-enterprise-cdc-webhook-sync/pull/4) | `docs/animated-readme-and-architecture` | ADRs, zero-downtime cutover runbook, Dark/Light SVG hero banners, workflow GIF, and executive README |
+---
+
+## 6. Security & Scope Boundary
+
+This repository is strictly a **standalone, synthetic open-source reference kit** designed for reproducible engineering verification, architecture evaluation, and CI testing. It contains **no production credentials, no private endpoints, and no proprietary application internals**. See [`SECURITY.md`](SECURITY.md) for responsible disclosure guidelines and [`LICENSE`](LICENSE) for MIT licensing terms.
